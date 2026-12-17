@@ -20,7 +20,9 @@ export function resolveSlideTransition(fromSlide: number, toSlide: number): Slid
     case 4:
       return "fanSplit";         // 3 <-> 4 : Icon-Burst into 3D Card Fan Split (Bolt 00:10-00:12 + HusniXD 00:07)
     case 5:
-      return "whipPan";          // 4 <-> 5 : High-Energy Horizontal Whip-Pan (Bolt 00:16-00:18)
+      return "whipPan";
+    case 5.5:
+      return "darkShutter";          // 4 <-> 5 : High-Energy Horizontal Whip-Pan (Bolt 00:16-00:18)
     case 6:
       return "ribbonBurst";      // 5 <-> 6 : Vertical Ribbon Burst + Capsule Stretch (HusniXD 00:08)
     case 7:

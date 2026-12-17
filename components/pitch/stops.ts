@@ -59,6 +59,15 @@ export const PITCH_SLIDES: PitchSlideMeta[] = [
     implementedInStep: 4,
   },
   {
+    slideIndex: 5.5,
+    code: "05B",
+    phase: "Démonstration Technique · IoT",
+    title: "Labo Virtuel & Boîtier IoT",
+    subtitle: "Capteurs DHT22/MQ-2/LDR → ESP32 & OLED SSD1306 → Flux BLE GATT & Simulateur Live",
+    defaultTheme: "dark",
+    implementedInStep: 4,
+  },
+  {
     slideIndex: 6,
     code: "06",
     phase: "Phase 1 · Marché & Valeur",
@@ -381,6 +390,60 @@ const PHASE1_STOPS: CameraStop[] = [
     theme: "slate",
     camera: { x: -486, y: -50, scale: 1.38, rotateX: -2.0, rotateY: -5.4, rotateZ: 0.6, perspective: 1160, blur: 0, vignette: 0.26 },
     spring: "whip",
+  },
+
+  // =========================================================================
+  // SLIDE 5B — LABO VIRTUEL & BOÎTIER IoT ESP32 (Démonstration Technique Interactive)
+  // =========================================================================
+  {
+    id: "s5b-0-overview",
+    slideIndex: 5.5,
+    stopIndex: 0,
+    focusLabel: "Stop 5B.0 · Architecture Labo Virtuel & Boîtier IoT ESP32",
+    focusTargetId: "lab-overview",
+    theme: "dark",
+    camera: { x: 0, y: 0, scale: 0.98, rotateX: 3.0, rotateY: -2.2, rotateZ: 0, perspective: 1400, blur: 0, vignette: 0.14 },
+    spring: "cinematic",
+  },
+  {
+    id: "s5b-1-sensors",
+    slideIndex: 5.5,
+    stopIndex: 1,
+    focusLabel: "Stop 5B.1 · Étape 01 — 3 Capteurs Physiques (DHT22 · MQ-2 · LDR)",
+    focusTargetId: "lab-sensors",
+    theme: "dark",
+    camera: { x: 400, y: -6, scale: 1.44, rotateX: 1.4, rotateY: 5.0, rotateZ: 0, perspective: 1240, blur: 0, vignette: 0.18 },
+    spring: "rackFocus",
+  },
+  {
+    id: "s5b-2-esp32",
+    slideIndex: 5.5,
+    stopIndex: 2,
+    focusLabel: "Stop 5B.2 · Étape 02 — Cœur ESP32 DevKit V1, OLED SSD1306 & Alertes",
+    focusTargetId: "lab-esp32",
+    theme: "dark",
+    camera: { x: 0, y: -8, scale: 1.48, rotateX: 2.0, rotateY: 0, rotateZ: 0, perspective: 1220, blur: 0, vignette: 0.18 },
+    spring: "tactilePop",
+  },
+  {
+    id: "s5b-3-ble",
+    slideIndex: 5.5,
+    stopIndex: 3,
+    focusLabel: "Stop 5B.3 · Étape 03 — Flux BLE GATT JSON → Home Score & Badge Vérifié",
+    focusTargetId: "lab-ble",
+    theme: "dark",
+    camera: { x: -400, y: -6, scale: 1.44, rotateX: 1.4, rotateY: -5.0, rotateZ: 0, perspective: 1240, blur: 0, vignette: 0.18 },
+    spring: "rackFocus",
+  },
+  {
+    id: "s5b-4-demo",
+    slideIndex: 5.5,
+    stopIndex: 4,
+    focusLabel: "Stop 5B.4 · Démo Live Jury — 3 Scénarios & Simulateur Complet ESP32",
+    focusTargetId: "lab-demo",
+    theme: "dark",
+    camera: { x: 0, y: 0, scale: 1.0, rotateX: 0, rotateY: 0, rotateZ: 0, perspective: 1400, blur: 0, vignette: 0.08 },
+    spring: "cinematic",
   },
 
   // =========================================================================

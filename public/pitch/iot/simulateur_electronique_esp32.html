@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pocket Home Lab — Simulateur Électronique Boîtier IoT (ESP32)</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111827;
+    --panel2: #1e293b;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --teal: #14b8a6;
+    --green: #22c55e;
+    --red: #ef4444;
+    --blue: #3b82f6;
+    --amber: #f59e0b;
+    --purple: #a855f7;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: linear-gradient(90deg, #0f172a, #13213c);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-badge {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: linear-gradient(135deg, #0d9488, #2563eb);
+    display: grid; place-items: center; font-weight: 800; font-size: 16px;
+    box-shadow: 0 0 14px rgba(20,184,166,.35);
+  }
+  .brand h1 { font-size: 16px; font-weight: 700; letter-spacing: .2px; }
+  .brand p { font-size: 12px; color: var(--muted); }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button {
+    background: var(--panel2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .15s ease;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  button:hover { border-color: var(--teal); background: #26354d; }
+  button.active { background: #0f766e; border-color: #2dd4bf; color: #fff; }
+  button.btn-danger.active { background: #991b1b; border-color: #f87171; }
+  button.btn-amber { border-color: #b45309; }
+  button.btn-primary { background: #0d9488; border-color: #14b8a6; color: #fff; }
+  button.btn-primary:hover { background: #0f766e; }
+
+  .workspace {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 14px;
+    padding: 14px;
+    max-width: 1600px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  @media (max-width: 1120px) {
+    .workspace { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .card-head {
+    background: rgba(30,41,59,.75);
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .pill {
+    font-size: 11px; padding: 3px 8px; border-radius: 999px;
+    font-weight: 700; letter-spacing: .3px;
+  }
+  .pill-ok { background: rgba(34,197,94,.16); color: #4ade80; border: 1px solid rgba(34,197,94,.4); }
+  .pill-err { background: rgba(239,68,68,.18); color: #f87171; border: 1px solid rgba(239,68,68,.45); }
+  .pill-off { background: rgba(148,163,184,.15); color: #94a3b8; border: 1px solid rgba(148,163,184,.3); }
+
+  .circuit-wrap {
+    position: relative;
+    background: radial-gradient(circle at 50% 45%, #162238 0%, #0b1220 75%);
+    padding: 10px;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 520px;
+  }
+  svg#circuit {
+    width: 100%;
+    height: auto;
+    max-height: 580px;
+    user-select: none;
+  }
+  .comp { cursor: pointer; transition: filter .15s; }
+  .comp:hover { filter: drop-shadow(0 0 8px rgba(45,212,191,.75)); }
+  .wire { fill: none; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; cursor: pointer; transition: stroke-width .15s, filter .15s; }
+  .wire:hover { stroke-width: 5.5; filter: drop-shadow(0 0 5px rgba(255,255,255,.75)); }
+  .hint-bar {
+    padding: 8px 14px;
+    background: #0f172a;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .right-col { display: flex; flex-direction: column; gap: 14px; }
+
+  .controls-grid {
+    padding: 12px 14px;
+    display: grid;
+    gap: 11px;
+  }
+  .slider-row {
+    background: #0f172a;
+    border: 1px solid #1e293b;
+    border-radius: 9px;
+    padding: 9px 12px;
+    transition: border-color .2s;
+  }
+  .slider-row.focused { border-color: var(--teal); box-shadow: 0 0 0 2px rgba(20,184,166,.2); }
+  .slider-top {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12.5px; margin-bottom: 6px;
+  }
+  .slider-top strong { color: #e2e8f0; }
+  .slider-val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; color: #2dd4bf; }
+  input[type=range] {
+    width: 100%; accent-color: #14b8a6; cursor: pointer;
+  }
+
+  .meter-box {
+    padding: 12px 14px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .lcd-meter {
+    grid-column: 1 / -1;
+    background: #102a22;
+    border: 2px solid #2b4c41;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #5eead4;
+  }
+  .lcd-meter .m-title { font-size: 11px; color: #99f6e4; opacity: .85; text-transform: uppercase; }
+  .lcd-meter .m-val { font-size: 20px; font-weight: 800; margin: 3px 0; letter-spacing: .5px; }
+  .lcd-meter .m-desc { font-size: 11.5px; color: #ccfbf1; font-family: -apple-system, sans-serif; }
+  .stat-mini {
+    background: #0f172a;
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  .stat-mini .k { font-size: 11px; color: var(--muted); }
+  .stat-mini .v { font-size: 14px; font-weight: 700; margin-top: 2px; font-family: ui-monospace, monospace; }
+
+  .serial-box {
+    background: #05080f;
+    color: #34d399;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    height: 160px;
+    overflow-y: auto;
+    padding: 10px 12px;
+    line-height: 1.5;
+  }
+  .serial-line { border-bottom: 1px solid rgba(51,65,85,.35); padding: 2px 0; word-break: break-all; }
+  .serial-line .ts { color: #64748b; margin-right: 6px; }
+
+  .health-strip {
+    display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px;
+    background: #0f172a; border-top: 1px solid var(--border);
+  }
+  .badge-tag {
+    font-size: 11.5px; padding: 4px 9px; border-radius: 7px; font-weight: 600;
+  }
+  .tag-good { background: rgba(34,197,94,.14); color: #86efac; border: 1px solid rgba(34,197,94,.35); }
+  .tag-warn { background: rgba(245,158,11,.15); color: #fcd34d; border: 1px solid rgba(245,158,11,.4); }
+  .tag-bad  { background: rgba(239,68,68,.16); color: #fca5a5; border: 1px solid rgba(239,68,68,.45); }
+
+  /* Modal Wokwi Export */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(2,6,23,.82);
+    display: none; align-items: center; justify-content: center;
+    padding: 18px; z-index: 99;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    width: 100%; max-width: 860px; max-height: 88vh;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .modal-body { padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  .tabs { display: flex; gap: 8px; }
+  pre.code-view {
+    background: #05080f; color: #e2e8f0; border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px; font-size: 12px; overflow: auto;
+    max-height: 430px; line-height: 1.45;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-badge">IoT</div>
+    <div>
+      <h1>Simulateur Électronique — Boîtier IoT Pocket Home Lab</h1>
+      <p>ESP32 DevKit V1 • DHT22 (10kΩ) • MQ-2 • LDR (Pont 10kΩ) • OLED SSD1306 I2C • 3 LEDs (220Ω) • Buzzer</p>
+    </div>
+  </div>
+  <div class="toolbar">
+    <button id="btnPower" class="active" onclick="togglePower()">⚡ Alimentation: ON</button>
+    <button id="btnBle" class="active" onclick="toggleBle()">📶 BLE: Connecté</button>
+    <button id="btnBuzzer" onclick="toggleAudio()">🔊 Buzzer: Muet</button>
+    <button onclick="applyPreset('optimal')">✅ Appart. Optimal</button>
+    <button class="btn-amber" onclick="applyPreset('humid')">💧 Piège Humidité</button>
+    <button class="btn-danger" onclick="applyPreset('polluted')">🌫️ Air Pollué</button>
+    <button class="btn-primary" onclick="openWokwiModal()">📦 Exporter pour Wokwi</button>
+  </div>
+</header>
+
+<main class="workspace">
+  <!-- CIRCUIT PANEL -->
+  <section class="card">
+    <div class="card-head">
+      <span>🔌 Schéma Électronique &amp; Breadboard Interactif</span>
+      <span id="statusPill" class="pill pill-ok">LOGEMENT VÉRIFIÉ • 92/100</span>
+    </div>
+    <div class="circuit-wrap">
+      <svg id="circuit" viewBox="0 0 920 560" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <filter id="glowGreen" x="-60%" y="-60%" width="220%" height="220%">
+            <feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="glowRed" x="-60%" y="-60%" width="220%" height="220%">
+            <feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="glowBlue" x="-60%" y="-60%" width="220%" height="220%">
+            <feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+
+        <!-- BREADBOARD -->
+        <g id="breadboard">
+          <rect x="245" y="425" width="430" height="115" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/>
+          <line x1="260" y1="440" x2="660" y2="440" stroke="#dc2626" stroke-width="2"/>
+          <line x1="260" y1="452" x2="660" y2="452" stroke="#2563eb" stroke-width="2"/>
+          <text x="250" y="443" font-size="10" fill="#dc2626" font-weight="bold">+</text>
+          <text x="250" y="455" font-size="10" fill="#2563eb" font-weight="bold">−</text>
+          <text x="664" y="443" font-size="9" fill="#dc2626" font-weight="bold">3.3V</text>
+          <text x="664" y="455" font-size="9" fill="#2563eb" font-weight="bold">GND</text>
+          <rect x="260" y="482" width="400" height="8" rx="3" fill="#cbd5e1"/>
+          <text x="415" y="532" font-size="10" fill="#475569" font-weight="bold">BREADBOARD 400 POINTS</text>
+        </g>
+
+        <!-- WIRES -->
+        <g id="wires">
+          <!-- Power Bus from ESP32 -->
+          <path class="wire" stroke="#ef4444" d="M 380 280 L 350 280 L 350 440 L 650 440"
+                onclick="inspect('wire_3v3')" onmouseenter="inspect('wire_3v3')"/>
+          <path class="wire" stroke="#1e293b" d="M 380 302 L 336 302 L 336 452 L 650 452"
+                onclick="inspect('wire_gnd')" onmouseenter="inspect('wire_gnd')"/>
+
+          <!-- OLED I2C -->
+          <path class="wire" stroke="#ef4444" d="M 188 158 L 188 440 L 350 440" onclick="inspect('wire_3v3')" onmouseenter="inspect('wire_3v3')"/>
+          <path class="wire" stroke="#1e293b" d="M 168 158 L 168 452 L 336 452" onclick="inspect('wire_gnd')" onmouseenter="inspect('wire_gnd')"/>
+          <path class="wire" stroke="#06b6d4" d="M 208 158 L 208 186 L 380 186" onclick="inspect('wire_sda')" onmouseenter="inspect('wire_sda')"/>
+          <path class="wire" stroke="#22c55e" d="M 228 158 L 228 208 L 380 208" onclick="inspect('wire_scl')" onmouseenter="inspect('wire_scl')"/>
+
+          <!-- DHT22 -> GPIO4 + 10k Pull-up -->
+          <path class="wire" stroke="#ef4444" d="M 730 148 L 730 440 L 650 440" onclick="inspect('wire_3v3')" onmouseenter="inspect('wire_3v3')"/>
+          <path class="wire" stroke="#facc15" d="M 755 148 L 755 170 L 540 170" onclick="inspect('wire_dht')" onmouseenter="inspect('wire_dht')"/>
+          <path class="wire" stroke="#1e293b" d="M 805 148 L 805 452 L 650 452" onclick="inspect('wire_gnd')" onmouseenter="inspect('wire_gnd')"/>
+
+          <!-- MQ2 -> GPIO34 -->
+          <path class="wire" stroke="#a855f7" d="M 720 265 L 615 265 L 615 225 L 540 225" onclick="inspect('wire_mq2')" onmouseenter="inspect('wire_mq2')"/>
+          <path class="wire" stroke="#ef4444" d="M 720 245 L 690 245 L 690 440 L 650 440" onclick="inspect('wire_3v3')" onmouseenter="inspect('wire_3v3')"/>
+          <path class="wire" stroke="#1e293b" d="M 720 285 L 702 285 L 702 452 L 650 452" onclick="inspect('wire_gnd')" onmouseenter="inspect('wire_gnd')"/>
+
+          <!-- LDR Voltage Divider -> GPIO35 -->
+          <path class="wire" stroke="#f97316" d="M 725 385 L 585 385 L 585 255 L 540 255" onclick="inspect('wire_ldr')" onmouseenter="inspect('wire_ldr')"/>
+          <path class="wire" stroke="#ef4444" d="M 755 345 L 755 325 L 690 325" onclick="inspect('wire_3v3')" onmouseenter="inspect('wire_3v3')"/>
+          <path class="wire" stroke="#1e293b" d="M 755 462 L 755 452" onclick="inspect('wire_gnd')" onmouseenter="inspect('wire_gnd')"/>
+
+          <!-- LEDs + Buzzer -->
+          <path class="wire" stroke="#22c55e" d="M 380 232 L 265 232 L 265 250 L 145 250" onclick="inspect('led_ok')" onmouseenter="inspect('led_ok')"/>
+          <path class="wire" stroke="#ef4444" d="M 380 254 L 250 254 L 250 305 L 145 305" onclick="inspect('led_err')" onmouseenter="inspect('led_err')"/>
+          <path class="wire" stroke="#3b82f6" d="M 380 326 L 235 326 L 235 360 L 145 360" onclick="inspect('led_ble')" onmouseenter="inspect('led_ble')"/>
+          <path class="wire" stroke="#ec4899" d="M 380 350 L 220 350 L 220 438 L 145 438" onclick="inspect('buzzer')" onmouseenter="inspect('buzzer')"/>
+
+          <!-- Common GND for LEDs & Buzzer -->
+          <path class="wire" stroke="#1e293b" d="M 70 250 L 52 250 L 52 452 L 336 452" onclick="inspect('wire_gnd')" onmouseenter="inspect('wire_gnd')"/>
+          <path class="wire" stroke="#1e293b" d="M 70 305 L 52 305"/>
+          <path class="wire" stroke="#1e293b" d="M 70 360 L 52 360"/>
+          <path class="wire" stroke="#1e293b" d="M 70 438 L 52 438"/>
+        </g>
+
+        <!-- ESP32 DEVKIT V1 -->
+        <g class="comp" id="comp_esp32" onclick="inspect('esp32')" onmouseenter="inspect('esp32')">
+          <rect x="380" y="105" width="160" height="275" rx="10" fill="#1e293b" stroke="#475569" stroke-width="2.5"/>
+          <!-- WiFi/BLE Antenna PCB -->
+          <rect x="415" y="112" width="90" height="32" rx="3" fill="#0f172a" stroke="#b45309" stroke-width="1.5"/>
+          <path d="M425 138 V120 H438 V135 H451 V120 H464 V135 H477 V120 H492 V138" fill="none" stroke="#eab308" stroke-width="2"/>
+          <!-- ESP-WROOM-32 Metal Shield -->
+          <rect x="410" y="148" width="100" height="92" rx="5" fill="#94a3b8" stroke="#cbd5e1" stroke-width="2"/>
+          <text x="460" y="182" text-anchor="middle" font-size="11" font-weight="800" fill="#0f172a">ESP-WROOM-32</text>
+          <text x="460" y="198" text-anchor="middle" font-size="9" font-weight="700" fill="#1e293b">Wi-Fi + BLE 5.0</text>
+          <text x="460" y="214" text-anchor="middle" font-size="8.5" fill="#334155">240 MHz Dual-Core</text>
+          <!-- Power LED on board -->
+          <circle id="espPwrLed" cx="425" cy="340" r="4.5" fill="#ef4444"/>
+          <text x="435" y="343" font-size="8.5" fill="#cbd5e1">PWR</text>
+          <!-- USB Port -->
+          <rect x="438" y="362" width="44" height="22" rx="3" fill="#cbd5e1" stroke="#64748b" stroke-width="1.5"/>
+          <text x="460" y="376" text-anchor="middle" font-size="8" font-weight="bold" fill="#0f172a">USB</text>
+          <!-- Pin Labels Left -->
+          <g font-size="9" font-family="monospace" fill="#cbd5e1">
+            <text x="387" y="189">21 SDA</text>
+            <text x="387" y="211">22 SCL</text>
+            <text x="387" y="235">25 OK</text>
+            <text x="387" y="257">26 ERR</text>
+            <text x="387" y="283" fill="#f87171">3V3</text>
+            <text x="387" y="305" fill="#94a3b8">GND</text>
+            <text x="387" y="329">27 BLE</text>
+            <text x="387" y="353">18 BUZ</text>
+          </g>
+          <!-- Pin Labels Right -->
+          <g font-size="9" font-family="monospace" fill="#cbd5e1" text-anchor="end">
+            <text x="533" y="173">GPIO4</text>
+            <text x="533" y="228">GPIO34</text>
+            <text x="533" y="258">GPIO35</text>
+          </g>
+        </g>
+
+        <!-- OLED SSD1306 -->
+        <g class="comp" id="comp_oled" onclick="inspect('oled')" onmouseenter="inspect('oled')">
+          <rect x="75" y="30" width="195" height="128" rx="8" fill="#1d4ed8" stroke="#60a5fa" stroke-width="2"/>
+          <rect x="86" y="48" width="173" height="96" rx="4" fill="#020617" stroke="#334155" stroke-width="1.5"/>
+          <text x="172" y="42" text-anchor="middle" font-size="9" fill="#bfdbfe" font-weight="bold">OLED SSD1306 128x64 (0x3C)</text>
+          <!-- Live OLED screen contents -->
+          <g id="oledText" font-family="monospace" font-size="11.5" fill="#38bdf8">
+            <text x="94" y="65" font-weight="bold" fill="#facc15" id="oledL1">POCKET LAB  SC:92</text>
+            <line x1="92" y1="71" x2="252" y2="71" stroke="#38bdf8" stroke-width="0.8"/>
+            <text x="94" y="86" id="oledL2">T:21.5C  RH:48%</text>
+            <text x="94" y="102" id="oledL3">Ros:10.0C AQI:35</text>
+            <text x="94" y="118" id="oledL4">Lux:480  BLE:ON</text>
+            <text x="94" y="136" font-weight="bold" fill="#4ade80" id="oledL5">STATUT: VERIFIE</text>
+          </g>
+          <!-- Pins -->
+          <text x="160" y="155" font-size="8" fill="#e2e8f0">GND VCC SDA SCL</text>
+        </g>
+
+        <!-- DHT22 + 10k Pull-up -->
+        <g class="comp" id="comp_dht" onclick="focusSensor('dht')" onmouseenter="inspect('dht')">
+          <rect x="712" y="34" width="115" height="114" rx="7" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+          <rect x="726" y="54" width="87" height="58" rx="3" fill="#e2e8f0" stroke="#94a3b8"/>
+          <path d="M740 54 V112 M754 54 V112 M768 54 V112 M782 54 V112 M796 54 V112 M726 68 H813 M726 83 H813 M726 98 H813" stroke="#94a3b8" stroke-width="1"/>
+          <text x="769" y="48" text-anchor="middle" font-size="11" font-weight="800" fill="#0f172a">DHT22 (AM2302)</text>
+          <text x="769" y="128" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0284c7" id="svgDhtLbl">21.5°C | 48%</text>
+          <text x="726" y="143" font-size="8" fill="#475569">VCC DATA NC GND</text>
+          <!-- 10k Pull-up resistor visual -->
+          <rect x="733" y="160" width="19" height="8" rx="2" fill="#d97706" stroke="#78350f"/>
+          <text x="742" y="178" text-anchor="middle" font-size="8" fill="#fcd34d">10kΩ</text>
+        </g>
+
+        <!-- MQ-2 Gas Sensor -->
+        <g class="comp" id="comp_mq2" onclick="focusSensor('mq2')" onmouseenter="inspect('mq2')">
+          <rect x="720" y="212" width="130" height="92" rx="8" fill="#7c2d12" stroke="#f97316" stroke-width="2"/>
+          <circle cx="805" cy="258" r="28" fill="#94a3b8" stroke="#e2e8f0" stroke-width="3"/>
+          <circle cx="805" cy="258" r="20" fill="#475569" stroke="#cbd5e1" stroke-dasharray="3 2"/>
+          <text x="752" y="232" font-size="11" font-weight="800" fill="#fed7aa">MQ-2</text>
+          <text x="752" y="246" font-size="8.5" fill="#fdba74">Air / Gaz</text>
+          <text x="752" y="294" font-size="9.5" font-weight="700" fill="#fef08a" id="svgMq2Lbl">AQI: 35</text>
+        </g>
+
+        <!-- LDR + 10k Voltage Divider -->
+        <g class="comp" id="comp_ldr" onclick="focusSensor('ldr')" onmouseenter="inspect('ldr')">
+          <rect x="712" y="340" width="138" height="122" rx="8" fill="#1e293b" stroke="#f59e0b" stroke-width="2"/>
+          <text x="781" y="357" text-anchor="middle" font-size="10" font-weight="800" fill="#fde68a">LDR + Pont 10kΩ</text>
+          <!-- LDR Disc -->
+          <circle cx="755" cy="384" r="16" fill="#d97706" stroke="#fef3c7" stroke-width="2"/>
+          <path d="M745 380 Q750 374 755 380 T765 380 M745 388 Q750 382 755 388 T765 388" fill="none" stroke="#fef3c7" stroke-width="1.6"/>
+          <!-- 10k fixed resistor -->
+          <rect x="748" y="415" width="14" height="32" rx="3" fill="#eab308" stroke="#713f12"/>
+          <line x1="755" y1="400" x2="755" y2="415" stroke="#f97316" stroke-width="2.5"/>
+          <text x="807" y="388" text-anchor="middle" font-size="10" font-weight="700" fill="#fef08a" id="svgLdrLbl">480 Lux</text>
+          <text x="807" y="405" text-anchor="middle" font-size="8.5" fill="#cbd5e1" id="svgLdrVolt">Vout: 1.92V</text>
+          <text x="807" y="435" text-anchor="middle" font-size="8.5" fill="#94a3b8">R_fixe=10kΩ</text>
+        </g>
+
+        <!-- 3 LEDs + 220 Ohm Resistors -->
+        <g class="comp" id="comp_led_ok" onclick="inspect('led_ok')" onmouseenter="inspect('led_ok')">
+          <rect x="112" y="245" width="26" height="10" rx="2" fill="#d97706" stroke="#78350f"/>
+          <text x="125" y="240" text-anchor="middle" font-size="8" fill="#cbd5e1">220Ω</text>
+          <circle id="ledOkBulb" cx="88" cy="250" r="13" fill="#22c55e" stroke="#86efac" stroke-width="2" filter="url(#glowGreen)"/>
+          <text x="88" y="275" text-anchor="middle" font-size="9" font-weight="700" fill="#86efac">LED OK (G25)</text>
+        </g>
+
+        <g class="comp" id="comp_led_err" onclick="inspect('led_err')" onmouseenter="inspect('led_err')">
+          <rect x="112" y="300" width="26" height="10" rx="2" fill="#d97706" stroke="#78350f"/>
+          <text x="125" y="295" text-anchor="middle" font-size="8" fill="#cbd5e1">220Ω</text>
+          <circle id="ledErrBulb" cx="88" cy="305" r="13" fill="#450a0a" stroke="#f87171" stroke-width="2"/>
+          <text x="88" y="330" text-anchor="middle" font-size="9" font-weight="700" fill="#fca5a5">ALERTE (G26)</text>
+        </g>
+
+        <g class="comp" id="comp_led_ble" onclick="inspect('led_ble')" onmouseenter="inspect('led_ble')">
+          <rect x="112" y="355" width="26" height="10" rx="2" fill="#d97706" stroke="#78350f"/>
+          <text x="125" y="350" text-anchor="middle" font-size="8" fill="#cbd5e1">220Ω</text>
+          <circle id="ledBleBulb" cx="88" cy="360" r="13" fill="#3b82f6" stroke="#93c5fd" stroke-width="2" filter="url(#glowBlue)"/>
+          <text x="88" y="385" text-anchor="middle" font-size="9" font-weight="700" fill="#93c5fd">BLE (G27)</text>
+        </g>
+
+        <!-- PIEZO BUZZER -->
+        <g class="comp" id="comp_buzzer" onclick="inspect('buzzer')" onmouseenter="inspect('buzzer')">
+          <circle cx="96" cy="438" r="24" fill="#1e293b" stroke="#ec4899" stroke-width="2.5"/>
+          <circle cx="96" cy="438" r="9" fill="#0f172a" stroke="#f472b6" stroke-width="1.5"/>
+          <text x="96" y="476" text-anchor="middle" font-size="9.5" font-weight="700" fill="#f9a8d4">BUZZER (G18)</text>
+          <text id="buzzerWave" x="132" y="425" font-size="14" fill="#f43f5e" opacity="0">)))</text>
+        </g>
+      </svg>
+    </div>
+    <div class="hint-bar">
+      <span>💡 Cliquez sur <strong>DHT22</strong>, <strong>MQ-2</strong> ou <strong>LDR</strong> pour ajuster le capteur • Survolez un fil ou composant pour lire le multimètre</span>
+      <span id="scoreSummary">Point de rosée (Magnus): 10.0°C</span>
+    </div>
+    <div class="health-strip" id="healthStrip"></div>
+  </section>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-col">
+    <!-- SENSORS CONTROL -->
+    <section class="card">
+      <div class="card-head">
+        <span>🎛️ Stimulation Physique des Capteurs (Temps Réel)</span>
+        <span style="font-size:11px;color:#94a3b8;">100% Hors-ligne</span>
+      </div>
+      <div class="controls-grid">
+        <div class="slider-row" id="row_dht">
+          <div class="slider-top">
+            <strong>💧 DHT22 — Humidité Relative (RH)</strong>
+            <span class="slider-val" id="valHum">48 %</span>
+          </div>
+          <input type="range" id="inHum" min="15" max="95" value="48" oninput="updateSim()" />
+          <div class="slider-top" style="margin-top:8px;">
+            <strong>🌡️ DHT22 — Température Ambiante</strong>
+            <span class="slider-val" id="valTemp">21.5 °C</span>
+          </div>
+          <input type="range" id="inTemp" min="8" max="40" step="0.5" value="21.5" oninput="updateSim()" />
+        </div>
+
+        <div class="slider-row" id="row_mq2">
+          <div class="slider-top">
+            <strong>🍃 MQ-2 — Qualité de l'Air (AQI / Gaz)</strong>
+            <span class="slider-val" id="valAqi">35 AQI</span>
+          </div>
+          <input type="range" id="inAqi" min="15" max="250" value="35" oninput="updateSim()" />
+        </div>
+
+        <div class="slider-row" id="row_ldr">
+          <div class="slider-top">
+            <strong>☀️ LDR — Luminosité Naturelle</strong>
+            <span class="slider-val" id="valLux">480 Lux</span>
+          </div>
+          <input type="range" id="inLux" min="20" max="1000" value="480" oninput="updateSim()" />
+        </div>
+      </div>
+    </section>
+
+    <!-- VIRTUAL MULTIMETER -->
+    <section class="card">
+      <div class="card-head">
+        <span>📟 Multimètre &amp; Inspecteur Électronique</span>
+        <span style="font-size:11px;color:#38bdf8;">ADC 12-bit (3.3V)</span>
+      </div>
+      <div class="meter-box">
+        <div class="lcd-meter">
+          <div class="m-title" id="meterName">ESP32 DEVKIT V1 — ALIMENTATION 3.3V</div>
+          <div class="m-val" id="meterVal">3.30 V DC | I ≈ 118 mA</div>
+          <div class="m-desc" id="meterDesc">Microcontrôleur Dual-Core 240MHz avec Bluetooth BLE 5.0 intégré pour envoyer les mesures au smartphone.</div>
+        </div>
+        <div class="stat-mini">
+          <div class="k">Tension MQ-2 (GPIO34)</div>
+          <div class="v" id="statMq2V">0.28 V (ADC 348)</div>
+        </div>
+        <div class="stat-mini">
+          <div class="k">Pont LDR (GPIO35)</div>
+          <div class="v" id="statLdrV">1.62 V (ADC 2010)</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SERIAL MONITOR -->
+    <section class="card">
+      <div class="card-head">
+        <span>🖥️ Serial Monitor (115200 baud) — Trame BLE JSON</span>
+        <button style="padding:3px 8px;font-size:11px;" onclick="clearSerial()">Effacer</button>
+      </div>
+      <div class="serial-box" id="serialBox"></div>
+    </section>
+  </div>
+</main>
+
+<!-- WOKWI EXPORT MODAL -->
+<div class="modal-bg" id="wokwiModal" onclick="if(event.target===this) closeWokwiModal()">
+  <div class="modal">
+    <div class="card-head">
+      <span>📦 Fichiers prêts pour Wokwi.com (ESP32)</span>
+      <button onclick="closeWokwiModal()">✖ Fermer</button>
+    </div>
+    <div class="modal-body">
+      <div class="tabs">
+        <button id="tabIno" class="active" onclick="showTab('ino')">sketch.ino (C++ ESP32)</button>
+        <button id="tabJson" onclick="showTab('json')">diagram.json (Câblage)</button>
+        <button class="btn-primary" style="margin-left:auto;" onclick="copyActiveCode()">📋 Copier le code</button>
+      </div>
+      <pre class="code-view" id="codeView"></pre>
+    </div>
+  </div>
+</div>
+
+<script>
+const SKETCH_INO = "/*\n * Pocket Home Lab - Bo\u00eetier IoT Pro (ESP32 DevKit V1)\n * Diagnostic environnemental temps r\u00e9el :\n *  - DHT22 (GPIO4)       : Temp\u00e9rature (\u00b0C) & Humidit\u00e9 Relative (%) + Point de ros\u00e9e\n *  - MQ-2 (GPIO34/ADC)   : Qualit\u00e9 de l'air / Gaz (AQI estim\u00e9)\n *  - LDR (GPIO35/ADC)    : Luminosit\u00e9 naturelle (Lux) via pont diviseur 10k\u03a9\n *  - OLED SSD1306 (I2C)  : SDA=GPIO21, SCL=GPIO22 (Affichage temps r\u00e9el)\n *  - LEDs (220\u03a9)         : Verte=GPIO25 (Optimal), Rouge=GPIO26 (Alerte), Bleue=GPIO27 (BLE)\n *  - Buzzer Piezo        : GPIO18 (Alerte sonore)\n */\n\n#include <Wire.h>\n#include <math.h>\n#include <Adafruit_GFX.h>\n#include <Adafruit_SSD1306.h>\n#include \"DHTesp.h\"\n\n#define SCREEN_WIDTH 128\n#define SCREEN_HEIGHT 64\n#define OLED_RESET -1\n\n#define PIN_DHT     4\n#define PIN_MQ2     34\n#define PIN_LDR     35\n#define PIN_LED_OK  25\n#define PIN_LED_ERR 26\n#define PIN_LED_BLE 27\n#define PIN_BUZZER  18\n\nAdafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);\nDHTesp dht;\n\nfloat computeDewPoint(float tempC, float rh) {\n  const float a = 17.625;\n  const float b = 243.04;\n  float alpha = log(rh / 100.0) + (a * tempC) / (b + tempC);\n  return (b * alpha) / (a - alpha);\n}\n\nint computeHomeScore(float tempC, float rh, int aqi, int lux) {\n  int score = 100;\n  if (rh > 70.0) score -= (int)((rh - 70.0) * 1.5);\n  else if (rh < 30.0) score -= (int)((30.0 - rh) * 0.8);\n  if (aqi > 50) score -= (int)((aqi - 50) * 0.35);\n  if (tempC < 17.0 || tempC > 27.0) score -= 10;\n  if (lux < 150) score -= 12;\n  if (score < 0) score = 0;\n  if (score > 100) score = 100;\n  return score;\n}\n\nvoid setup() {\n  Serial.begin(115200);\n  Wire.begin(21, 22);\n\n  pinMode(PIN_LED_OK, OUTPUT);\n  pinMode(PIN_LED_ERR, OUTPUT);\n  pinMode(PIN_LED_BLE, OUTPUT);\n  pinMode(PIN_BUZZER, OUTPUT);\n\n  dht.setup(PIN_DHT, DHTesp::DHT22);\n\n  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {\n    Serial.println(F(\"{\\\"error\\\":\\\"SSD1306 allocation failed\\\"}\"));\n  }\n  display.clearDisplay();\n  display.setTextColor(SSD1306_WHITE);\n  display.setTextSize(1);\n  display.setCursor(10, 22);\n  display.println(F(\"POCKET HOME LAB\"));\n  display.setCursor(18, 36);\n  display.println(F(\"ESP32 BLE INIT...\"));\n  display.display();\n  delay(1200);\n}\n\nvoid loop() {\n  TempAndHumidity data = dht.getTempAndHumidity();\n  float tempC = isnan(data.temperature) ? 21.5 : data.temperature;\n  float rh    = isnan(data.humidity)    ? 50.0 : data.humidity;\n\n  int rawMQ2 = analogRead(PIN_MQ2); // 0..4095\n  int rawLDR = analogRead(PIN_LDR); // 0..4095\n\n  int aqi = map(rawMQ2, 0, 4095, 15, 250);\n  int lux = map(rawLDR, 0, 4095, 20, 1000);\n  float dewPoint = computeDewPoint(tempC, rh);\n  int score = computeHomeScore(tempC, rh, aqi, lux);\n\n  bool alertHum = (rh >= 70.0);\n  bool alertAir = (aqi >= 120);\n  bool alert = alertHum || alertAir;\n\n  digitalWrite(PIN_LED_BLE, HIGH);\n  digitalWrite(PIN_LED_OK, alert ? LOW : HIGH);\n  digitalWrite(PIN_LED_ERR, alert ? HIGH : LOW);\n\n  if (alert) {\n    tone(PIN_BUZZER, 2200, 180);\n  } else {\n    noTone(PIN_BUZZER);\n  }\n\n  // Affichage OLED\n  display.clearDisplay();\n  display.setTextSize(1);\n  display.setCursor(0, 0);\n  display.print(F(\"POCKET LAB  SCORE:\"));\n  display.print(score);\n  display.drawLine(0, 10, 127, 10, SSD1306_WHITE);\n\n  display.setCursor(0, 14);\n  display.printf(\"T:%.1fC  RH:%.0f%%\", tempC, rh);\n  display.setCursor(0, 25);\n  display.printf(\"Ros:%.1fC AQI:%d\", dewPoint, aqi);\n  display.setCursor(0, 36);\n  display.printf(\"Lux:%d  BLE:ON\", lux);\n\n  display.drawLine(0, 48, 127, 48, SSD1306_WHITE);\n  display.setCursor(0, 52);\n  if (alertHum && alertAir)      display.print(F(\"ALERTE: HUM + AIR !\"));\n  else if (alertHum)             display.print(F(\"ALERTE: HUMIDITE !\"));\n  else if (alertAir)             display.print(F(\"ALERTE: AIR POLLUE !\"));\n  else                           display.print(F(\"STATUT: VERIFIE OK\"));\n  display.display();\n\n  // Trame JSON simulant la notification BLE GATT\n  Serial.print(F(\"{\\\"temp_c\\\":\"));      Serial.print(tempC, 1);\n  Serial.print(F(\",\\\"humidity\\\":\"));     Serial.print(rh, 1);\n  Serial.print(F(\",\\\"dew_point\\\":\"));    Serial.print(dewPoint, 1);\n  Serial.print(F(\",\\\"aqi\\\":\"));          Serial.print(aqi);\n  Serial.print(F(\",\\\"lux\\\":\"));          Serial.print(lux);\n  Serial.print(F(\",\\\"score\\\":\"));        Serial.print(score);\n  Serial.print(F(\",\\\"status\\\":\\\"\"));\n  if (alertHum && alertAir)      Serial.print(F(\"ALERTE_ASTHME_CRITIQUE\"));\n  else if (alertHum)             Serial.print(F(\"ALERTE_HUMIDITE\"));\n  else if (alertAir)             Serial.print(F(\"ALERTE_QUALITE_AIR\"));\n  else                           Serial.print(F(\"OPTIMAL\"));\n  Serial.print(F(\"\\\",\\\"badge\\\":\\\"\"));\n  Serial.print(score >= 70 && !alert ? F(\"VERIFIE\") : F(\"NON_VERIFIE\"));\n  Serial.println(F(\"\\\"}\"));\n\n  delay(1500);\n}\n";
+const DIAGRAM_JSON = "{\n  \"version\": 1,\n  \"author\": \"Pocket Home Lab - SparkX\",\n  \"editor\": \"wokwi\",\n  \"parts\": [\n    {\n      \"type\": \"board-esp32-devkit-c-v4\",\n      \"id\": \"esp\",\n      \"top\": 40,\n      \"left\": 20,\n      \"attrs\": {}\n    },\n    {\n      \"type\": \"wokwi-dht22\",\n      \"id\": \"dht1\",\n      \"top\": -100,\n      \"left\": 220,\n      \"attrs\": {\n        \"temperature\": \"21.5\",\n        \"humidity\": \"48\"\n      }\n    },\n    {\n      \"type\": \"wokwi-gas-sensor\",\n      \"id\": \"gas1\",\n      \"top\": 20,\n      \"left\": 240,\n      \"attrs\": {}\n    },\n    {\n      \"type\": \"wokwi-photoresistor-sensor\",\n      \"id\": \"ldr1\",\n      \"top\": 150,\n      \"left\": 230,\n      \"attrs\": {}\n    },\n    {\n      \"type\": \"board-ssd1306\",\n      \"id\": \"oled1\",\n      \"top\": -110,\n      \"left\": -150,\n      \"attrs\": {\n        \"i2cAddress\": \"0x3c\"\n      }\n    },\n    {\n      \"type\": \"wokwi-led\",\n      \"id\": \"led_ok\",\n      \"top\": 60,\n      \"left\": -140,\n      \"attrs\": {\n        \"color\": \"green\"\n      }\n    },\n    {\n      \"type\": \"wokwi-led\",\n      \"id\": \"led_err\",\n      \"top\": 120,\n      \"left\": -140,\n      \"attrs\": {\n        \"color\": \"red\"\n      }\n    },\n    {\n      \"type\": \"wokwi-led\",\n      \"id\": \"led_ble\",\n      \"top\": 180,\n      \"left\": -140,\n      \"attrs\": {\n        \"color\": \"blue\"\n      }\n    },\n    {\n      \"type\": \"wokwi-resistor\",\n      \"id\": \"r1\",\n      \"top\": 95,\n      \"left\": -95,\n      \"attrs\": {\n        \"value\": \"220\"\n      }\n    },\n    {\n      \"type\": \"wokwi-resistor\",\n      \"id\": \"r2\",\n      \"top\": 155,\n      \"left\": -95,\n      \"attrs\": {\n        \"value\": \"220\"\n      }\n    },\n    {\n      \"type\": \"wokwi-resistor\",\n      \"id\": \"r3\",\n      \"top\": 215,\n      \"left\": -95,\n      \"attrs\": {\n        \"value\": \"220\"\n      }\n    },\n    {\n      \"type\": \"wokwi-buzzer\",\n      \"id\": \"bz1\",\n      \"top\": 240,\n      \"left\": -140,\n      \"attrs\": {\n        \"volume\": \"0.2\"\n      }\n    }\n  ],\n  \"connections\": [\n    [\n      \"esp:TX\",\n      \"$serialMonitor:RX\",\n      \"\",\n      []\n    ],\n    [\n      \"esp:RX\",\n      \"$serialMonitor:TX\",\n      \"\",\n      []\n    ],\n    [\n      \"dht1:VCC\",\n      \"esp:3V3\",\n      \"red\",\n      []\n    ],\n    [\n      \"dht1:GND\",\n      \"esp:GND.2\",\n      \"black\",\n      []\n    ],\n    [\n      \"dht1:SDA\",\n      \"esp:4\",\n      \"gold\",\n      []\n    ],\n    [\n      \"gas1:VCC\",\n      \"esp:3V3\",\n      \"red\",\n      []\n    ],\n    [\n      \"gas1:GND\",\n      \"esp:GND.2\",\n      \"black\",\n      []\n    ],\n    [\n      \"gas1:AOUT\",\n      \"esp:34\",\n      \"purple\",\n      []\n    ],\n    [\n      \"ldr1:VCC\",\n      \"esp:3V3\",\n      \"red\",\n      []\n    ],\n    [\n      \"ldr1:GND\",\n      \"esp:GND.2\",\n      \"black\",\n      []\n    ],\n    [\n      \"ldr1:AO\",\n      \"esp:35\",\n      \"orange\",\n      []\n    ],\n    [\n      \"oled1:VCC\",\n      \"esp:3V3\",\n      \"red\",\n      []\n    ],\n    [\n      \"oled1:GND\",\n      \"esp:GND.1\",\n      \"black\",\n      []\n    ],\n    [\n      \"oled1:SDA\",\n      \"esp:21\",\n      \"cyan\",\n      []\n    ],\n    [\n      \"oled1:SCL\",\n      \"esp:22\",\n      \"green\",\n      []\n    ],\n    [\n      \"esp:25\",\n      \"r1:2\",\n      \"green\",\n      []\n    ],\n    [\n      \"r1:1\",\n      \"led_ok:A\",\n      \"green\",\n      []\n    ],\n    [\n      \"led_ok:C\",\n      \"esp:GND.1\",\n      \"black\",\n      []\n    ],\n    [\n      \"esp:26\",\n      \"r2:2\",\n      \"red\",\n      []\n    ],\n    [\n      \"r2:1\",\n      \"led_err:A\",\n      \"red\",\n      []\n    ],\n    [\n      \"led_err:C\",\n      \"esp:GND.1\",\n      \"black\",\n      []\n    ],\n    [\n      \"esp:27\",\n      \"r3:2\",\n      \"blue\",\n      []\n    ],\n    [\n      \"r3:1\",\n      \"led_ble:A\",\n      \"blue\",\n      []\n    ],\n    [\n      \"led_ble:C\",\n      \"esp:GND.1\",\n      \"black\",\n      []\n    ],\n    [\n      \"esp:18\",\n      \"bz1:2\",\n      \"magenta\",\n      []\n    ],\n    [\n      \"bz1:1\",\n      \"esp:GND.1\",\n      \"black\",\n      []\n    ]\n  ],\n  \"dependencies\": {}\n}";
+
+let powerOn = true;
+let bleOn = true;
+let audioOn = false;
+let activeTab = 'ino';
+let lastInspect = 'esp32';
+let audioCtx = null;
+let state = { temp: 21.5, hum: 48, aqi: 35, lux: 480, dew: 10.0, score: 92, alert: false, alertHum: false, alertAir: false, mq2V: 0.3, mq2Adc: 372, ldrV: 1.6, ldrAdc: 2000 };
+
+function computeDewPoint(t, rh) {
+  const a = 17.625, b = 243.04;
+  const alpha = Math.log(rh / 100) + (a * t) / (b + t);
+  return (b * alpha) / (a - alpha);
+}
+
+function playBeep() {
+  if (!audioOn || !powerOn || !state.alert) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = 2100;
+    gain.gain.value = 0.04;
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start();
+    setTimeout(() => osc.stop(), 110);
+  } catch (e) {}
+}
+
+function updateSim() {
+  const t = parseFloat(document.getElementById('inTemp').value);
+  const rh = parseFloat(document.getElementById('inHum').value);
+  const aqi = parseInt(document.getElementById('inAqi').value, 10);
+  const lux = parseInt(document.getElementById('inLux').value, 10);
+
+  document.getElementById('valTemp').textContent = t.toFixed(1) + ' °C';
+  document.getElementById('valHum').textContent = rh.toFixed(0) + ' %';
+  document.getElementById('valAqi').textContent = aqi + ' AQI';
+  document.getElementById('valLux').textContent = lux + ' Lux';
+
+  const dew = computeDewPoint(t, rh);
+  let score = 100;
+  if (rh > 70) score -= Math.round((rh - 70) * 1.5);
+  else if (rh < 30) score -= Math.round((30 - rh) * 0.8);
+  if (aqi > 50) score -= Math.round((aqi - 50) * 0.35);
+  if (t < 17 || t > 27) score -= 10;
+  if (lux < 150) score -= 12;
+  score = Math.max(0, Math.min(100, score));
+
+  const alertHum = rh >= 70;
+  const alertAir = aqi >= 120;
+  const alert = alertHum || alertAir;
+
+  // Physics: MQ-2 voltage (0.25V clean -> 3.15V heavy gas)
+  const mq2V = 0.20 + ((aqi - 15) / 235) * 2.95;
+  const mq2Adc = Math.round((mq2V / 3.3) * 4095);
+
+  // Physics: LDR resistance drops with Lux (R_ldr ~ 50k / (lux/50)^0.75) in 10k divider
+  const rLdr = 50000 / Math.pow(Math.max(lux, 10) / 50, 0.75);
+  const ldrV = 3.3 * (10000 / (rLdr + 10000));
+  const ldrAdc = Math.round((ldrV / 3.3) * 4095);
+
+  state = { temp: t, hum: rh, aqi, lux, dew, score, alert, alertHum, alertAir, mq2V, mq2Adc, ldrV, ldrAdc, rLdr };
+
+  // Update SVG labels
+  document.getElementById('svgDhtLbl').textContent = `${t.toFixed(1)}°C | ${rh.toFixed(0)}%`;
+  document.getElementById('svgMq2Lbl').textContent = `AQI: ${aqi}`;
+  document.getElementById('svgLdrLbl').textContent = `${lux} Lux`;
+  document.getElementById('svgLdrVolt').textContent = `Vout: ${powerOn ? ldrV.toFixed(2) : '0.00'}V`;
+  document.getElementById('statMq2V').textContent = powerOn ? `${mq2V.toFixed(2)} V (ADC ${mq2Adc})` : '0.00 V (OFF)';
+  document.getElementById('statLdrV').textContent = powerOn ? `${ldrV.toFixed(2)} V (ADC ${ldrAdc})` : '0.00 V (OFF)';
+  document.getElementById('scoreSummary').textContent = `Point de rosée (Magnus) : ${dew.toFixed(1)}°C • Écart T-Td : ${(t - dew).toFixed(1)}°C`;
+
+  // Update OLED, LEDs, Buzzer, Status Pill
+  const oledText = document.getElementById('oledText');
+  const ledOk = document.getElementById('ledOkBulb');
+  const ledErr = document.getElementById('ledErrBulb');
+  const ledBle = document.getElementById('ledBleBulb');
+  const espPwr = document.getElementById('espPwrLed');
+  const buzWave = document.getElementById('buzzerWave');
+  const pill = document.getElementById('statusPill');
+
+  if (!powerOn) {
+    oledText.style.opacity = '0.06';
+    espPwr.setAttribute('fill', '#334155');
+    ledOk.setAttribute('fill', '#14532d'); ledOk.removeAttribute('filter');
+    ledErr.setAttribute('fill', '#450a0a'); ledErr.removeAttribute('filter');
+    ledBle.setAttribute('fill', '#1e3a8a'); ledBle.removeAttribute('filter');
+    buzWave.setAttribute('opacity', '0');
+    pill.className = 'pill pill-off';
+    pill.textContent = 'BOÎTIER ÉTEINT (0V)';
+  } else {
+    oledText.style.opacity = '1';
+    espPwr.setAttribute('fill', '#ef4444');
+    document.getElementById('oledL1').textContent = `POCKET LAB  SC:${score}`;
+    document.getElementById('oledL2').textContent = `T:${t.toFixed(1)}C  RH:${rh.toFixed(0)}%`;
+    document.getElementById('oledL3').textContent = `Ros:${dew.toFixed(1)}C AQI:${aqi}`;
+    document.getElementById('oledL4').textContent = `Lux:${lux}  BLE:${bleOn ? 'ON' : 'OFF'}`;
+    const l5 = document.getElementById('oledL5');
+    if (alertHum && alertAir) { l5.textContent = 'ALERTE: HUM+AIR!'; l5.setAttribute('fill', '#f87171'); }
+    else if (alertHum) { l5.textContent = 'ALERTE: HUMIDITE!'; l5.setAttribute('fill', '#f87171'); }
+    else if (alertAir) { l5.textContent = 'ALERTE: POLLUTION'; l5.setAttribute('fill', '#f87171'); }
+    else { l5.textContent = 'STATUT: VERIFIE OK'; l5.setAttribute('fill', '#4ade80'); }
+
+    if (alert) {
+      ledOk.setAttribute('fill', '#14532d'); ledOk.removeAttribute('filter');
+      ledErr.setAttribute('fill', '#ef4444'); ledErr.setAttribute('filter', 'url(#glowRed)');
+      buzWave.setAttribute('opacity', '1');
+      pill.className = 'pill pill-err';
+      pill.textContent = `ALERTE DÉTECTÉE • ${score}/100`;
+    } else {
+      ledOk.setAttribute('fill', '#22c55e'); ledOk.setAttribute('filter', 'url(#glowGreen)');
+      ledErr.setAttribute('fill', '#450a0a'); ledErr.removeAttribute('filter');
+      buzWave.setAttribute('opacity', '0');
+      pill.className = 'pill pill-ok';
+      pill.textContent = `LOGEMENT VÉRIFIÉ • ${score}/100`;
+    }
+
+    if (bleOn) {
+      ledBle.setAttribute('fill', '#3b82f6'); ledBle.setAttribute('filter', 'url(#glowBlue)');
+    } else {
+      ledBle.setAttribute('fill', '#1e3a8a'); ledBle.removeAttribute('filter');
+    }
+  }
+
+  // Health Match strip
+  const tags = [];
+  if (rh >= 70 || aqi >= 120) tags.push(['tag-bad', '🫁 Asthme / Allergies : Déconseillé (Risque élevé)']);
+  else tags.push(['tag-good', '🫁 Asthme / Allergies : Air & Humidité sains']);
+
+  if ((t - dew) <= 4.0) tags.push(['tag-bad', '💧 Risque Condensation / Moisissure imminent']);
+  else if (rh >= 60) tags.push(['tag-warn', '💧 Humidité modérée : Aération conseillée']);
+  else tags.push(['tag-good', '💧 Risque moisissure : Faible']);
+
+  if (lux < 180) tags.push(['tag-warn', '💻 Télétravail : Éclairage naturel faible']);
+  else tags.push(['tag-good', '💻 Télétravail : Bonne luminosité naturelle']);
+
+  document.getElementById('healthStrip').innerHTML = tags.map(([c, txt]) => `<span class="badge-tag ${c}">${txt}</span>`).join('');
+  inspect(lastInspect);
+}
+
+function inspect(id) {
+  lastInspect = id;
+  const v = (x) => powerOn ? x : '0.00 V (Hors tension)';
+  const info = {
+    esp32: ['ESP32 DEVKIT V1 (MCU + BLE)', v(`3.30 V DC | I ≈ ${bleOn ? 128 : 85} mA`), 'Cerveau du boîtier : lit les capteurs (ADC 12-bit + 1-Wire + I2C), pilote l’OLED et transmet la trame JSON via Bluetooth BLE.'],
+    oled: ['ÉCRAN OLED SSD1306 (BUS I2C 0x3C)', v('3.30 V DC | SDA=G21, SCL=G22'), 'Affiche en direct la température, l’humidité, le point de rosée, l’AQI et le Smart Home Score sur le boîtier.'],
+    dht: ['CAPTEUR DHT22 + PULL-UP 10kΩ (GPIO4)', v(`3.30 V | Data 1-Wire | RH=${state.hum}%`), 'Mesure directement la température (°C) et l’humidité relative (%) dans chaque pièce — impossible avec un smartphone seul.'],
+    mq2: ['CAPTEUR GAZ / AIR MQ-2 (GPIO34 ADC)', v(`${state.mq2V.toFixed(2)} V | ADC=${state.mq2Adc}/4095`), 'Détecte les polluants, fumées et COV intérieurs. Tension analogique proportionnelle à la concentration de gaz.'],
+    ldr: ['PHOTORÉSISTANCE LDR + PONT 10kΩ (GPIO35)', v(`${state.ldrV.toFixed(2)} V | R_LDR≈${Math.round(state.rLdr/100)/10}kΩ`), 'Pont diviseur de tension : plus la lumière augmente, plus R_LDR diminue et Vout augmente sur l’entrée ADC.'],
+    led_ok: ['LED VERTE + R=220Ω (GPIO25)', v(state.alert ? '0.00 V (LOW) | 0 mA' : '3.30 V (HIGH) | 5.9 mA'), 'Indique que le logement respecte les seuils de confort (Score OK et aucune alerte santé).'],
+    led_err: ['LED ROUGE + R=220Ω (GPIO26)', v(state.alert ? '3.30 V (HIGH) | 6.8 mA' : '0.00 V (LOW) | 0 mA'), 'S’allume automatiquement dès que l’humidité ≥ 70% ou AQI ≥ 120 (Alerte Asthme/Humidité).'],
+    led_ble: ['LED BLEUE + R=220Ω (GPIO27)', v(bleOn ? '3.30 V (HIGH) | BLE Connecté' : '0.00 V (LOW) | BLE Déconnecté'), 'Confirme l’appairage Bluetooth Low Energy actif avec l’application mobile Pocket Home Lab.'],
+    buzzer: ['BUZZER PIEZO (GPIO18 PWM)', v(state.alert ? 'Signal PWM 2.1 kHz (ACTIF)' : '0.00 V (Repos)'), 'Émet un signal sonore d’avertissement lors de la détection d’un défaut critique pendant la visite B2B.'],
+    wire_3v3: ['RAIL ALIMENTATION +3.3V (FIL ROUGE)', v('3.30 V DC régulé'), 'Distribue le +3.3V depuis le régulateur de l’ESP32 vers tous les capteurs et l’écran OLED.'],
+    wire_gnd: ['MASSE COMMUNE GND (FIL NOIR)', '0.00 V (Référence)', 'Référence de masse commune reliant l’ESP32, la breadboard, les capteurs, les LEDs et le buzzer.'],
+    wire_sda: ['BUS I2C — LIGNE SDA (GPIO21)', v('3.30 V Pull-Up | 400 kHz'), 'Ligne de données bidirectionnelle I2C entre l’ESP32 et l’écran OLED SSD1306.'],
+    wire_scl: ['BUS I2C — HORLOGE SCL (GPIO22)', v('Horloge I2C 400 kHz'), 'Signal d’horloge synchronisant le transfert des pixels vers l’écran OLED.'],
+    wire_dht: ['SIGNAL NUMÉRIQUE DHT22 (GPIO4)', v('Trame 40-bit 1-Wire (Pull-Up 10kΩ)'), 'Transmet 16 bits d’humidité + 16 bits de température + 8 bits de checksum CRC.'],
+    wire_mq2: ['SORTIE ANALOGIQUE MQ-2 (GPIO34)', v(`${state.mq2V.toFixed(2)} V → ADC1_CH6`), 'Entrée analogique dédiée (input-only) mesurant la qualité de l’air intérieur.'],
+    wire_ldr: ['SORTIE PONT DIVISEUR LDR (GPIO35)', v(`${state.ldrV.toFixed(2)} V → ADC1_CH7`), 'Mesure la tension au point milieu entre la LDR et la résistance fixe 10kΩ.']
+  };
+  const [name, val, desc] = info[id] || info.esp32;
+  document.getElementById('meterName').textContent = name;
+  document.getElementById('meterVal').textContent = val;
+  document.getElementById('meterDesc').textContent = desc;
+}
+
+function focusSensor(which) {
+  inspect(which);
+  ['row_dht','row_mq2','row_ldr'].forEach(r => document.getElementById(r).classList.remove('focused'));
+  const target = document.getElementById('row_' + which);
+  if (target) {
+    target.classList.add('focused');
+    target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+}
+
+function togglePower() {
+  powerOn = !powerOn;
+  const b = document.getElementById('btnPower');
+  b.classList.toggle('active', powerOn);
+  b.textContent = powerOn ? '⚡ Alimentation: ON' : '⚡ Alimentation: OFF';
+  updateSim();
+}
+
+function toggleBle() {
+  bleOn = !bleOn;
+  const b = document.getElementById('btnBle');
+  b.classList.toggle('active', bleOn);
+  b.textContent = bleOn ? '📶 BLE: Connecté' : '📶 BLE: Coupé';
+  updateSim();
+}
+
+function toggleAudio() {
+  audioOn = !audioOn;
+  const b = document.getElementById('btnBuzzer');
+  b.classList.toggle('active', audioOn);
+  b.textContent = audioOn ? '🔊 Buzzer: Actif' : '🔊 Buzzer: Muet';
+}
+
+function applyPreset(name) {
+  if (name === 'optimal') { inTemp.value = 21.5; inHum.value = 46; inAqi.value = 28; inLux.value = 620; }
+  if (name === 'humid')   { inTemp.value = 17.5; inHum.value = 84; inAqi.value = 78; inLux.value = 130; }
+  if (name === 'polluted'){ inTemp.value = 25.0; inHum.value = 62; inAqi.value = 185; inLux.value = 340; }
+  updateSim();
+  pushSerial();
+}
+
+function pushSerial() {
+  if (!powerOn) return;
+  const box = document.getElementById('serialBox');
+  const now = new Date().toTimeString().split(' ')[0];
+  const status = (state.alertHum && state.alertAir) ? 'ALERTE_ASTHME_CRITIQUE' :
+                 state.alertHum ? 'ALERTE_HUMIDITE' :
+                 state.alertAir ? 'ALERTE_QUALITE_AIR' : 'OPTIMAL';
+  const payload = {
+    temp_c: Number(state.temp.toFixed(1)),
+    humidity: Number(state.hum.toFixed(1)),
+    dew_point: Number(state.dew.toFixed(1)),
+    aqi: state.aqi,
+    lux: state.lux,
+    score: state.score,
+    ble: bleOn ? 'CONNECTED' : 'OFFLINE',
+    status,
+    badge: (!state.alert && state.score >= 70) ? 'VERIFIE' : 'NON_VERIFIE'
+  };
+  const div = document.createElement('div');
+  div.className = 'serial-line';
+  div.innerHTML = `<span class="ts">[${now}]</span>${JSON.stringify(payload)}`;
+  box.appendChild(div);
+  while (box.children.length > 35) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
+  playBeep();
+}
+
+function clearSerial() { document.getElementById('serialBox').innerHTML = ''; }
+
+function openWokwiModal() {
+  document.getElementById('wokwiModal').classList.add('open');
+  showTab(activeTab);
+}
+function closeWokwiModal() { document.getElementById('wokwiModal').classList.remove('open'); }
+function showTab(tab) {
+  activeTab = tab;
+  document.getElementById('tabIno').classList.toggle('active', tab === 'ino');
+  document.getElementById('tabJson').classList.toggle('active', tab === 'json');
+  document.getElementById('codeView').textContent = tab === 'ino' ? SKETCH_INO : DIAGRAM_JSON;
+}
+function copyActiveCode() {
+  const txt = activeTab === 'ino' ? SKETCH_INO : DIAGRAM_JSON;
+  navigator.clipboard.writeText(txt).then(() => alert('Code copié dans le presse-papiers !'));
+}
+
+updateSim();
+pushSerial();
+setInterval(pushSerial, 1500);
+</script>
+</body>
+</html>

@@ -15,6 +15,7 @@ import Scene02Solution from "./scenes/Scene02Solution";
 import Scene03Canvas from "./scenes/Scene03Canvas";
 import Scene04Segments from "./scenes/Scene04Segments";
 import Scene05Valeur from "./scenes/Scene05Valeur";
+import Scene05bLaboVirtuel from "./scenes/Scene05bLaboVirtuel";
 import Scene06Canaux from "./scenes/Scene06Canaux";
 import Scene07Relations from "./scenes/Scene07Relations";
 import Scene08Ressources from "./scenes/Scene08Ressources";
@@ -254,6 +255,8 @@ export default function PitchStage() {
         return <Scene04Segments stop={activeStop} effectiveTheme={effectiveTheme} />;
       case 5:
         return <Scene05Valeur stop={activeStop} effectiveTheme={effectiveTheme} />;
+      case 5.5:
+        return <Scene05bLaboVirtuel stop={activeStop} effectiveTheme={effectiveTheme} />;
       case 6:
         return <Scene06Canaux stop={activeStop} effectiveTheme={effectiveTheme} />;
       case 7:
