@@ -1,14 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
 import AppShell from "@/components/AppShell";
 import "./globals.css";
-
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-jakarta",
-  display: "swap",
-});
 
 export const viewport: Viewport = {
   themeColor: [
@@ -44,8 +36,11 @@ const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('homepulse
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr" className={plusJakartaSans.variable} suppressHydrationWarning>
+    <html lang="fr" style={{ ["--font-jakarta" as string]: '"Plus Jakarta Sans"' }} suppressHydrationWarning>
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-screen bg-[var(--hp-bg)] font-sans text-[var(--hp-text)] antialiased selection:bg-[#465568]/20 dark:selection:bg-white/20">
